@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AI 个性化学习规划与辅导系统</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+
+<!-- ==================== 登录 / 注册 ==================== -->
+<div id="auth-view" class="auth-wrap">
+  <div class="auth-decor auth-decor-a"></div>
+  <div class="auth-decor auth-decor-b"></div>
+  <div class="auth-card">
+    <div class="auth-logo">
+      <div class="logo-mark">学</div>
+      <div>
+        <h1>AI 学习导师</h1>
+        <p>个性化学习规划与辅导系统</p>
+      </div>
+    </div>
+
+    <div class="auth-tabs">
+      <button class="auth-tab active" data-tab="login">登 录</button>
+      <button class="auth-tab" data-tab="register">注 册</button>
+    </div>
+
+    <form id="login-form" class="auth-form">
+      <label>用户名<input id="login-name" autocomplete="username" placeholder="请输入用户名" required maxlength="32"></label>
+      <label>密码<input id="login-pass" type="password" autocomplete="current-password" placeholder="至少 6 位" required maxlength="64"></label>
+      <button type="submit" class="btn btn-primary btn-block">登录</button>
+    </form>
+
+    <form id="register-form" class="auth-form hidden">
+      <label>用户名<input id="reg-name" autocomplete="username" placeholder="给自己起个名字" required maxlength="32"></label>
+      <label>密码<input id="reg-pass" type="password" autocomplete="new-password" placeholder="至少 6 位" required maxlength="64"></label>
+      <label>当前水平
+        <select id="reg-level">
+          <option value="零基础">零基础</option>
+          <option value="入门了解">入门了解</option>
+          <option value="有一定基础">有一定基础</option>
+          <option value="熟练">熟练</option>
+        </select>
+      </label>
+      <label>角色
+        <select id="reg-role">
+          <option value="student">学生（完整功能）</option>
+          <option value="teacher">教师（只读）</option>
+        </select>
+      </label>
+      <button type="submit" class="btn btn-primary btn-block">注册并登录</button>
+    </form>
+
+    <p class="auth-tip">演示提示：注册一个学生账号即可体验完整流程。</p>
+  </div>
+</div>
+
+<!-- ==================== 主应用 ==================== -->
+<div id="app-view" class="app hidden">
+  <aside class="sidebar">
+    <div class="side-brand">
+      <div class="logo-mark">学</div>
+      <span>AI 学习导师</span>
+    </div>
+    <nav id="side-nav" class="side-nav">
+      <button class="nav-item" data-view="overview"><span class="nav-ico">🏠</span>概览</button>
+      <button class="nav-item" data-view="chat"><span class="nav-ico">💬</span>AI 导师</button>
+      <button class="nav-item" data-view="plan"><span class="nav-ico">🗺️</span>学习计划</button>
+      <button class="nav-item" data-view="tasks"><span class="nav-ico">✅</span>我的任务</button>
+      <button class="nav-item" data-view="progress"><span class="nav-ico">📈</span>学习进度</button>
+      <button class="nav-item" data-view="memory"><span class="nav-ico">🧠</span>长期记忆</button>
+      <button class="nav-item" data-view="courses"><span class="nav-ico">📚</span>课程库</button>
+    </nav>
+    <div class="side-foot">
+      <div class="side-user">
+        <div class="avatar" id="user-avatar">学</div>
+        <div class="side-user-meta">
+          <b id="user-name">—</b>
+          <small id="user-role">学生</small>
+        </div>
+      </div>
+      <button id="logout-btn" class="btn btn-ghost btn-block">退出登录</button>
+    </div>
+  </aside>
+
+  <main class="main">
+    <header class="topbar">
+      <h2 id="view-title">概览</h2>
+      <span id="view-sub" class="topbar-sub"></span>
+    </header>
+    <div class="content">
+
+      <!-- 概览 -->
+      <section id="view-overview" class="view">
+        <div class="grid-2">
+          <div class="card" id="ov-requirement-card">
+            <h3>🎯 我的学习需求</h3>
+            <div id="ov-requirement" class="card-body"></div>
+          </div>
+          <div class="card" id="ov-plan-card">
+            <h3>📜 当前学习计划</h3>
+            <div id="ov-plan" class="card-body"></div>
+          </div>
+        </div>
+        <div class="card">
+          <h3>☀️ 今日任务 <span id="ov-today-count" class="pill"></span></h3>
+          <div id="ov-today" class="card-body"></div>
+        </div>
+        <div class="grid-3 quick-links">
+          <button class="quick-link" data-goto="chat">💬 和 AI 导师聊聊<br><small>带长期记忆的辅导对话</small></button>
+          <button class="quick-link" data-goto="plan">🗺️ 制定 / 查看计划<br><small>需求 → 草稿 → 确认两阶段</small></button>
+          <button class="quick-link" data-goto="memory">🧠 我的记忆画像<br><small>看看 AI 记住了你什么</small></button>
+        </div>
+      </section>
+
+      <!-- AI 导师 -->
+      <section id="view-chat" class="view hidden">
+        <div class="chat-layout">
+          <div class="card chat-side">
+            <div class="chat-side-head">
+              <h3>会话</h3>
+              <button id="new-chat-btn" class="btn btn-primary btn-sm">＋ 新会话</button>
+            </div>
+            <div id="chat-list" class="chat-list"></div>
+          </div>
+          <div class="card chat-main">
+            <div id="chat-head" class="chat-head">
+              <b id="chat-title">选择或新建一个会话</b>
+              <span id="chat-status" class="pill"></span>
+            </div>
+            <div id="chat-messages" class="chat-messages">
+              <div class="chat-empty">
+                <div class="chat-empty-emoji">👋</div>
+                <p>你好！我是你的 AI 学习导师。</p>
+                <p class="dim">你可以问我「我的进度怎么样」「Python 循环学不会怎么办」，我会查询你的真实数据并参考长期记忆来回答。</p>
+              </div>
+            </div>
+            <div class="chat-input-row">
+              <textarea id="chat-input" rows="1" placeholder="输入你的问题，Enter 发送，Shift+Enter 换行" maxlength="2000"></textarea>
+              <button id="chat-send" class="btn btn-primary">发送</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 学习计划 -->
+      <section id="view-plan" class="view hidden">
+        <div id="plan-current-zone"></div>
+
+        <div class="card wizard" id="plan-wizard">
+          <div class="wizard-steps">
+            <div class="wstep" data-step="1"><i>1</i>描述需求</div>
+            <div class="wstep" data-step="2"><i>2</i>确认信息</div>
+            <div class="wstep" data-step="3"><i>3</i>生成并确认计划</div>
+          </div>
+
+          <!-- 步骤 1 -->
+          <div class="wizard-pane" data-step="1">
+            <p class="dim">用自己的话说说你想学什么，例如：<br>
+              <em>「我想在三个月内学会 Python 做数据分析，现在零基础，每天能学 1 小时，循环和函数不太熟。」</em></p>
+            <textarea id="wiz-raw" rows="4" placeholder="说说你的学习目标、基础、期限、每天可用时间、薄弱点……" maxlength="1000"></textarea>
+            <div class="wiz-actions">
+              <button id="wiz-parse-btn" class="btn btn-primary">AI 解析我的需求</button>
+            </div>
+            <div id="wiz-parse-result"></div>
+          </div>
+
+          <!-- 步骤 2 -->
+          <div class="wizard-pane hidden" data-step="2">
+            <div id="wiz-form" class="form-grid"></div>
+            <div id="wiz-followup" class="alert hidden"></div>
+            <div class="wiz-actions">
+              <button class="btn btn-ghost" data-back="1">← 上一步</button>
+              <button id="wiz-save-btn" class="btn btn-primary">保存需求</button>
+            </div>
+          </div>
+
+          <!-- 步骤 3 -->
+          <div class="wizard-pane hidden" data-step="3">
+            <div id="wiz-draft-zone"></div>
+            <div class="wiz-actions">
+              <button class="btn btn-ghost" data-back="2">← 重新调整需求</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 任务 -->
+      <section id="view-tasks" class="view hidden">
+        <div class="card filter-bar">
+          <label>日期 <input type="date" id="task-filter-day"></label>
+          <label>阶段 <input id="task-filter-stage" placeholder="阶段名" maxlength="30"></label>
+          <label>状态
+            <select id="task-filter-status">
+              <option value="">全部</option>
+              <option value="not_started">未开始</option>
+              <option value="in_progress">进行中</option>
+              <option value="done">已完成</option>
+              <option value="deferred">已延期</option>
+            </select>
+          </label>
+          <button id="task-filter-apply" class="btn btn-primary btn-sm">查询</button>
+          <button id="task-filter-reset" class="btn btn-ghost btn-sm">重置</button>
+        </div>
+        <div id="task-list"></div>
+      </section>
+
+      <!-- 进度 -->
+      <section id="view-progress" class="view hidden">
+        <div id="progress-zone"></div>
+      </section>
+
+      <!-- 记忆 -->
+      <section id="view-memory" class="view hidden">
+        <div class="card">
+          <h3>🔍 记忆检索（关键词 + 语义混合）</h3>
+          <div class="mem-search-row">
+            <input id="mem-search-input" placeholder="例如：我哪里薄弱？" maxlength="500">
+            <button id="mem-search-btn" class="btn btn-primary btn-sm">检索</button>
+          </div>
+          <div id="mem-search-result"></div>
+        </div>
+        <div class="card">
+          <h3>✍️ 手动添加 / 更新记忆</h3>
+          <div class="form-grid">
+            <label>类型
+              <select id="mem-add-type">
+                <option value="goal">goal · 学习目标</option>
+                <option value="weakness">weakness · 薄弱点</option>
+                <option value="preference">preference · 学习偏好</option>
+              </select>
+            </label>
+            <label>主题词（去重键）<input id="mem-add-key" placeholder="如：薄弱点-循环" maxlength="64"></label>
+            <label class="span-2">内容<input id="mem-add-content" placeholder="要记住的事实" maxlength="1000"></label>
+          </div>
+          <button id="mem-add-btn" class="btn btn-primary btn-sm">保存记忆</button>
+        </div>
+        <div id="mem-list-zone"></div>
+      </section>
+
+      <!-- 课程 -->
+      <section id="view-courses" class="view hidden">
+        <div class="card filter-bar">
+          <input id="course-search-input" placeholder="按课程名搜索" maxlength="50">
+          <button id="course-search-btn" class="btn btn-primary btn-sm">搜索</button>
+          <button id="course-search-reset" class="btn btn-ghost btn-sm">显示全部</button>
+        </div>
+        <div id="course-list" class="course-grid"></div>
+      </section>
+
+    </div>
+  </main>
+</div>
+
+<!-- toast / modal -->
+<div id="toast-zone"></div>
+<div id="modal-mask" class="modal-mask hidden">
+  <div class="modal" id="modal-box"></div>
+</div>
+
+<script src="/app.js"></script>
+</body>
+</html>

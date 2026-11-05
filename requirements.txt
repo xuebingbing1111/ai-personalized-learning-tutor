@@ -1,0 +1,32 @@
+# AI 个性化学习规划与辅导系统 —— 依赖清单
+# 实测环境：Python 3.11.17
+
+# ---------- Web 框架 ----------
+fastapi>=0.115
+uvicorn[standard]>=0.30
+
+# ---------- 数据校验与配置 ----------
+pydantic>=2.10
+pydantic-settings>=2.7
+python-dotenv>=1.0
+
+# ---------- 数据库 ----------
+SQLAlchemy>=2.0
+
+# ---------- LangChain ----------
+langchain>=1.0
+langchain-core>=1.0
+langchain-openai>=1.0
+
+# ---------- 科学计算（本地伪向量用；纯 Python 实现亦可运行） ----------
+numpy>=1.26
+
+# ---------- 测试 ----------
+pytest>=8.0
+httpx>=0.27
+
+# ---------- 说明 ----------
+# 1. 鉴权 JWT 使用标准库 hmac/sha256 自实现（core/security.py），无需 PyJWT。
+# 2. 向量检索默认使用"本地哈希伪向量"（零成本、离线可用）；
+#    如需真实 Embedding，在 .env 中设置 EMBEDDING_PROVIDER=openai 并保证可访问对应服务。
+# 3. 向量以 JSON 存于 SQLite（user_memory.embedding 字段），无需 chromadb。
