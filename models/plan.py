@@ -18,6 +18,10 @@ class PlanTask(BaseModel):
     stage: str = Field(..., min_length=1, max_length=50, description="所属阶段")
     completion_criteria: str = Field(
         default="", max_length=200, description="完成标准（EDU-FR-009 明确要求）")
+    # U15/M6：模型按课程目录输出的课程 ID；可空（旧数据/未提供时为 None，
+    # 先修校验走标题匹配降级）。合法性（是否在目录中）由 plan_chain 过滤
+    course_id: str | None = Field(default=None, max_length=64,
+                                  description="关联课程 ID（必须来自课程目录，可为空）")
     status: TaskStatus = TaskStatus.NOT_STARTED
 
 

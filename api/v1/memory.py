@@ -53,9 +53,15 @@ def upsert(body: MemoryIn,
 @router.post("/search")
 def search(body: MemorySearchIn,
            student: Student = Depends(get_current_student)) -> dict:
-    """FR-041：关键词 + 语义混合检索（RRF 融合）。"""
+    """FR-041：关键词 + 语义混合检索（RRF 融合）。
+
+    U22/L7：body.memory_type 落实——为空检索全部类型；非空则在学生子集内
+    按类型过滤（过滤逻辑在 MemoryRepo.list_of，与学生隔离条件叠加，见
+    memory/retriever.hybrid_search）。
+    """
     rows = search_for_api(student.student_id, body.query,
-                          top_k=body.top_k)
+                          top_k=body.top_k,
+                          memory_type=body.memory_type.value if body.memory_type else None)
     return page(rows)
 
 

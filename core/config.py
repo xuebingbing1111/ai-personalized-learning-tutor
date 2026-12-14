@@ -38,10 +38,17 @@ class Settings(BaseSettings):
     embedding_provider: str = "local"       # local / openai
     embedding_model: str = "text-embedding-3-small"
     embedding_dim: int = 512
+    # U20/L3：Embedding 服务的 base_url——显式配置时优先生效；未配置时
+    # LCEmbedder 回退使用当前 LLM 厂家的 base_url（OpenAI 兼容接口通用）
+    embedding_base_url: str | None = None
 
     # ---------- DB ----------
     db_path: str = "data/ai_tutor.db"
     vector_dir: str = "data/vector"
+
+    # ---------- 附件存储（PLAN_对话能力升级 A02） ----------
+    # 相对项目根的目录：uploads/{student_id}/{uuid}{ext}
+    uploads_dir: str = "uploads"
 
     # ---------- 运行参数（SRS 附录 E） ----------
     max_tool_retry: int = 2
@@ -49,8 +56,19 @@ class Settings(BaseSettings):
     log_level: str = "INFO"
 
     # ---------- 鉴权 ----------
-    jwt_secret: str = "dev-secret-change-me"
+    jwt_secret: str = "dev-secret-change-me"   # 默认值仅作占位；启动校验（U01/C1）会拒绝它
     jwt_expire_minutes: int = 1440
+
+    # ---------- 学习计划（U12/M4） ----------
+    # 计划创建时若需求解析未采集每日时长，daily_minutes 初值取此配置
+    default_daily_minutes: int = 60
+
+    # ---------- Web 加固（U21/L4/L5） ----------
+    # CORS 白名单：Pydantic 会把环境变量按 JSON 解析成列表（如 '["http://a"]'）
+    cors_origins: list[str] = Field(
+        default=["http://127.0.0.1:8000", "http://localhost:8000"])
+    # OpenAPI 文档开关：默认关闭（生产不暴露接口文档）；演示时置 true 打开
+    docs_enabled: bool = False
 
     # ---------------------------------------------------------------- 校验
     @field_validator("llm_provider", "embedding_provider", "log_level", mode="before")
@@ -99,3 +117,46 @@ def get_settings() -> Settings:
 
 
 settings = get_settings()
+
+
+# ---------------------------------------------------------- 安全启动校验（U01 / C1）
+# 已知的不安全默认密钥：历史代码与 .env.example 中出现过的占位值。
+# 密钥若等于其中任何一个，等同于密钥公开，任何人可伪造任意学生的登录凭证。
+_INSECURE_JWT_SECRETS = frozenset({
+    "dev-secret-change-me",
+    "please-change-me-to-a-random-32-char-string",
+    "change-me",
+    "changeme",
+    "secret",
+    "test",
+})
+
+
+class SecurityConfigError(RuntimeError):
+    """安全配置不合规：调用方（app lifespan）必须让它冒泡以拒绝启动（fail-fast）。"""
+
+
+def validate_security_config() -> None:
+    """校验安全相关配置，不合规直接抛 SecurityConfigError 拒绝启动。
+
+    校验时机说明：故意不在 Settings 构造 / 模块 import 时抛——那样会导致
+    pytest 收集阶段就失败、测试无法注入测试密钥。因此提供本显式函数，
+    由 app lifespan 启动时调用；测试可直接调用并断言行为。
+
+    校验内容：
+    - jwt_secret 为空或纯空白 → 拒绝；
+    - jwt_secret 等于已知默认串（大小写不敏感）→ 拒绝。
+
+    抛出：SecurityConfigError，异常信息包含密钥生成指引。
+    """
+    secret = (settings.jwt_secret or "").strip()
+    generate_hint = ('请生成强密钥并写入 .env 后重启：'
+                     'python -c "import secrets;print(secrets.token_urlsafe(32))"')
+    if not secret:
+        raise SecurityConfigError(
+            "JWT_SECRET 未配置：空密钥允许任何人伪造任意学生的登录凭证"
+            f"（缺陷 C1），应用拒绝启动。{generate_hint}")
+    if secret.lower() in _INSECURE_JWT_SECRETS:
+        raise SecurityConfigError(
+            "JWT_SECRET 仍是已知默认值，等同于密钥公开，任何人可伪造任意学生"
+            f"的登录凭证（缺陷 C1），应用拒绝启动。{generate_hint}")

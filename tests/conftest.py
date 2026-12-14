@@ -17,9 +17,16 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 _TMP_DB = ROOT / ".tmp_test.db"
-if _TMP_DB.exists():
-    _TMP_DB.unlink()
+# 连 -wal / -shm 一起清：U08 起 SQLite 启用 WAL 模式，残留会导致下一个测试进程
+# 打开"半截事务"的库，出现诡异的脏读/锁错误
+for _suffix in ("", "-wal", "-shm"):
+    _p = pathlib.Path(str(_TMP_DB) + _suffix)
+    if _p.exists():
+        _p.unlink()
 os.environ["DB_PATH"] = str(_TMP_DB)
+# U02：注入非默认测试密钥（U01 起 validate_security_config 会拒绝空/默认密钥，
+# 不注入则所有走 TestClient 的用例在 lifespan 阶段就启动失败）
+os.environ["JWT_SECRET"] = "test-only-jwt-secret-do-not-use-in-prod"
 
 import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402

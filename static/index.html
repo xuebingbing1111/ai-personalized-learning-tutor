@@ -4,7 +4,9 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>AI 个性化学习规划与辅导系统</title>
-  <link rel="stylesheet" href="/styles.css">
+  <!-- 静态资源带版本参数（cache-busting）：前端文件更新后改版本号即可强制浏览器拉新，避免旧缓存样式错乱 -->
+  <!-- v20261127-4：输入工具行（＋上传 / 深度思考档位 / 联网搜索）+ 附件 chips 与消息附件展示（A08~A10） -->
+  <link rel="stylesheet" href="/styles.css?v=20261127-4">
 </head>
 <body>
 
@@ -14,7 +16,27 @@
   <div class="auth-decor auth-decor-b"></div>
   <div class="auth-card">
     <div class="auth-logo">
-      <div class="logo-mark">学</div>
+      <!-- Logo（R05）：内联 SVG，紫渐变圆角方块底 + 白色描边开书图形。
+           渐变 id 用 lg-login：登录页与侧边栏各自独立内联同一 SVG，
+           同页重复 id 会导致第二处渐变失效，故两处 id 必须不同 -->
+      <div class="logo-mark">
+        <svg viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
+          <defs>
+            <linearGradient id="lg-login" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" stop-color="#5B5FF2"/>
+              <stop offset="1" stop-color="#8A5CF6"/>
+            </linearGradient>
+          </defs>
+          <!-- 圆角方块底：与 --brand-grad 渐变一致 -->
+          <rect x="1" y="1" width="46" height="46" rx="12" fill="url(#lg-login)"/>
+          <!-- 开书图形：左页 / 右页 / 书脊，stroke-linejoin round 保持圆润现代感 -->
+          <g stroke="#fff" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M24 17 C20.5 14.6 15 13.9 11 15.3 L11 32.5 C15 31.1 20.5 31.8 24 34.2"/>
+            <path d="M24 17 C27.5 14.6 33 13.9 37 15.3 L37 32.5 C33 31.1 27.5 31.8 24 34.2"/>
+            <path d="M24 17 L24 34.2"/>
+          </g>
+        </svg>
+      </div>
       <div>
         <h1>AI 学习导师</h1>
         <p>个性化学习规划与辅导系统</p>
@@ -60,7 +82,26 @@
 <div id="app-view" class="app hidden">
   <aside class="sidebar">
     <div class="side-brand">
-      <div class="logo-mark">学</div>
+      <!-- Logo（R05）：与登录页同一 SVG，独立内联；渐变 id 用 lg-side 区分
+           （同页两处若共用 id，第二处渐变会因 id 冲突失效） -->
+      <div class="logo-mark">
+        <svg viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
+          <defs>
+            <linearGradient id="lg-side" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" stop-color="#5B5FF2"/>
+              <stop offset="1" stop-color="#8A5CF6"/>
+            </linearGradient>
+          </defs>
+          <!-- 圆角方块底：与 --brand-grad 渐变一致 -->
+          <rect x="1" y="1" width="46" height="46" rx="12" fill="url(#lg-side)"/>
+          <!-- 开书图形：左页 / 右页 / 书脊 -->
+          <g stroke="#fff" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M24 17 C20.5 14.6 15 13.9 11 15.3 L11 32.5 C15 31.1 20.5 31.8 24 34.2"/>
+            <path d="M24 17 C27.5 14.6 33 13.9 37 15.3 L37 32.5 C33 31.1 27.5 31.8 24 34.2"/>
+            <path d="M24 17 L24 34.2"/>
+          </g>
+        </svg>
+      </div>
       <span>AI 学习导师</span>
     </div>
     <nav id="side-nav" class="side-nav">
@@ -114,31 +155,66 @@
         </div>
       </section>
 
-      <!-- AI 导师 -->
+      <!-- AI 导师：百炼式布局（M08）——左列历史会话 + 右列工具栏/消息区 -->
       <section id="view-chat" class="view hidden">
         <div class="chat-layout">
-          <div class="card chat-side">
-            <div class="chat-side-head">
-              <h3>会话</h3>
-              <button id="new-chat-btn" class="btn btn-primary btn-sm">＋ 新会话</button>
-            </div>
+          <!-- 左列：历史会话列表（点选切换，×删除=归档） -->
+          <aside class="card chat-side">
+            <div class="chat-side-head"><h3>历史会话</h3></div>
             <div id="chat-list" class="chat-list"></div>
-          </div>
+          </aside>
+
+          <!-- 右列：顶部工具栏 + 空态/会话态 -->
           <div class="card chat-main">
-            <div id="chat-head" class="chat-head">
-              <b id="chat-title">选择或新建一个会话</b>
-              <span id="chat-status" class="pill"></span>
-            </div>
-            <div id="chat-messages" class="chat-messages">
-              <div class="chat-empty">
-                <div class="chat-empty-emoji">👋</div>
-                <p>你好！我是你的 AI 学习导师。</p>
-                <p class="dim">你可以问我「我的进度怎么样」「Python 循环学不会怎么办」，我会查询你的真实数据并参考长期记忆来回答。</p>
+            <!-- 顶部工具栏：左=当前模型下拉，右=管理模型/新会话 -->
+            <div class="chat-toolbar">
+              <!-- 模型下拉：选项由 app.js 按 /models/configs 动态填充，value="" 为系统默认 -->
+              <select id="model-select" class="model-select" title="当前对话使用的模型"></select>
+              <div class="chat-toolbar-actions">
+                <button id="model-manage-btn" class="btn btn-ghost btn-sm">⚙️ 管理模型</button>
+                <button id="new-chat-btn" class="btn btn-primary btn-sm">＋ 新会话</button>
               </div>
             </div>
-            <div class="chat-input-row">
-              <textarea id="chat-input" rows="1" placeholder="输入你的问题，Enter 发送，Shift+Enter 换行" maxlength="2000"></textarea>
-              <button id="chat-send" class="btn btn-primary">发送</button>
+
+            <!-- 空态：居中欢迎语 + 悬浮输入卡片 + 快捷胶囊（发送后自动建会话进入会话态） -->
+            <div id="chat-empty-state" class="chat-hero">
+              <h2 class="chat-hero-title">你好，今天想学什么？</h2>
+              <div class="chat-hero-card">
+                <!-- 空态输入卡片：与底部输入行共用 sendChat 逻辑 -->
+                <textarea id="hero-input" rows="3" placeholder="向 AI 导师提问，Enter 发送，Shift+Enter 换行" maxlength="2000"></textarea>
+                <!-- 附件预览 chips（A09）：上传成功后在此展示，两个输入区共用同一渲染函数 -->
+                <div class="attach-chips"></div>
+                <div class="chat-hero-foot">
+                  <!-- 工具行挂载点（A08）：内容由 app.js 的 chatToolsHtml() 统一模板渲染——
+                       两处输入区结构分立但控件必须一致，选模板复用而非各自写死，保证观感/状态同步 -->
+                  <div class="chat-tools" id="hero-tools"></div>
+                  <button id="hero-send" class="btn btn-primary">发送</button>
+                </div>
+              </div>
+              <!-- 快捷胶囊：点击仅填入输入框，不自动发送 -->
+              <div class="chat-hero-pills">
+                <button class="hero-pill" data-fill="请结合我的学习计划和历史记忆，给我一些针对性的学习建议">🎓 学习建议</button>
+                <button class="hero-pill" data-fill="请用简单的例子帮我解释一个我不太理解的概念">💡 概念解释</button>
+                <button class="hero-pill" data-fill="请根据我的薄弱点出几道练习题，等我作答后讲解">✏️ 练习题</button>
+                <button class="hero-pill" data-fill="查询我的学习进度和最近的任务完成情况">📈 进度查询</button>
+              </div>
+            </div>
+
+            <!-- 会话态：标题 + 消息流 + 底部固定输入行 -->
+            <div id="chat-session-state" class="hidden">
+              <div id="chat-head" class="chat-head">
+                <b id="chat-title">选择或新建一个会话</b>
+                <span id="chat-status" class="pill"></span>
+              </div>
+              <div id="chat-messages" class="chat-messages"></div>
+              <!-- A08/A09：输入区三段式——附件 chips → 输入行 → 工具行。
+                   工具行 #session-tools 与空态 #hero-tools 共用同一模板渲染，保证两处控件/状态一致 -->
+              <div class="attach-chips"></div>
+              <div class="chat-input-row">
+                <textarea id="chat-input" rows="1" placeholder="输入你的问题，Enter 发送，Shift+Enter 换行" maxlength="2000"></textarea>
+                <button id="chat-send" class="btn btn-primary">发送</button>
+              </div>
+              <div class="chat-tools" id="session-tools"></div>
             </div>
           </div>
         </div>
@@ -259,6 +335,15 @@
   <div class="modal" id="modal-box"></div>
 </div>
 
-<script src="/app.js"></script>
+<!-- A08：隐藏文件选择器（成对出现，accept 为客户端白名单过滤——服务端仍做 mime/大小强校验，双保险）。
+     唯一一组 id：两个输入区的「＋」菜单都触发同一 input，避免重复 DOM -->
+<input type="file" id="file-input-image" class="hidden"
+       accept="image/png,image/jpeg,image/webp,image/gif,image/bmp" title="上传图片（≤10MB）">
+<input type="file" id="file-input-doc" class="hidden"
+       accept=".pdf,.docx,.txt,.md,.csv,.json" title="上传文档（≤20MB）">
+
+<!-- app.js 版本号与 styles.css 同步维护，更新前端后两处一起改 -->
+<!-- v20261127-4：输入工具行 + 附件交互 + 深度思考/联网搜索状态（A08~A10） -->
+<script src="/app.js?v=20261202-1"></script>
 </body>
 </html>

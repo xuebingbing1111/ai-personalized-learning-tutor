@@ -458,10 +458,12 @@ dispatch 执行工具（强制注入当前 student_id）→ 结果回喂模型
 
 ### 安全提示
 
-- 本项目为**教学 / 演示级别**，未做生产级加固，请勿直接暴露在公网
+- 本项目为**教学 / 演示级别**，请勿直接暴露在公网
 - `.env` 中含 API Key，已被 `.gitignore` 排除，**请勿提交到仓库**
-- `JWT_SECRET` 默认值仅供开发使用，部署前务必替换为随机字符串
-- CORS 当前为全放行，生产环境应收紧为白名单
+- `JWT_SECRET` 为**必填项且启动时强制校验**：缺失或使用默认占位值会直接拒绝启动。生成方式：`python -c "import secrets;print(secrets.token_urlsafe(32))"`
+- 教师账号不可通过注册接口创建（注册一律为 student），仅可由 `db/seed_teacher.py` 离线创建
+- CORS 已收紧为白名单（`CORS_ORIGINS` 配置）；`/docs` 默认关闭（`DOCS_ENABLED` 控制）；`/healthz` 不回显内部配置
+- **已知限制（JWT 吊销）**：无令牌黑名单机制，改密或账号失效后旧 token 在有效期内（默认 24h）仍可用
 - SQLite 为单文件数据库，适合单机与小规模演示
 
 ### 使用建议

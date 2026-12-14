@@ -25,6 +25,8 @@ def search(keyword: str | None = Query(default=None, max_length=50),
         "total_minutes": c.total_minutes,
         "prerequisites": c.prerequisite_list,
         "chapters": c.chapter_list,
+        # R03：外部教程链接（ORM 层 JSON 解析为 [{name,url}]，坏数据容忍为 []）
+        "resources": c.course_resource_list,
     } for c in rows])
 
 

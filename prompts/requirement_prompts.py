@@ -17,11 +17,15 @@ PROMPTS = {
 
 今天是 {today}。""",
 
+    # U11/M3：previous_output 改名 model_previous_output —— 表意是
+    # 「模型上一次的原始输出」而非学生原话（喂学生原话会让模型失去修复上下文）
     "requirement_repair": """你之前输出的 JSON 不符合要求。错误原因：
 {errors}
 
-请重新输出修正后的完整 JSON 对象（同样只输出 JSON 本身，不要任何其他文字）：
-{previous_output}""",
+你上一次的原始输出是：
+{model_previous_output}
+
+请重新输出修正后的完整 JSON 对象（同样只输出 JSON 本身，不要任何其他文字）：""",
 
     "requirement_user": """请解析以下学生自述：
 \"\"\"

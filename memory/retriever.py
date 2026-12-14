@@ -21,9 +21,16 @@ def _rrf(ranks: list[list[str]], k: int = 60) -> list[tuple[str, float]]:
     return sorted(scores.items(), key=lambda x: -x[1])
 
 
-def hybrid_search(db, student_id: str, query: str, top_k: int = 5) -> list[UserMemory]:
-    """两路检索 + RRF 融合。必须传 db（调用方负责会话与隔离上下文）。"""
-    memories = MemoryRepo.list_of(db, student_id)          # ★ 已强制 student 过滤
+def hybrid_search(db, student_id: str, query: str, top_k: int = 5,
+                  memory_type: str | None = None) -> list[UserMemory]:
+    """两路检索 + RRF 融合。必须传 db（调用方负责会话与隔离上下文）。
+
+    参数 memory_type：U22/L7——记忆类型过滤（goal/weakness/preference）。
+    隔离说明：过滤在 MemoryRepo.list_of 内【与学生子集过滤叠加】完成
+    （SQL 同时带 student_id 与 memory_type 条件），绝不扩大可见范围。
+    """
+    # ★ 已强制 student 过滤；memory_type 在同一学生子集内叠加过滤
+    memories = MemoryRepo.list_of(db, student_id, memory_type)
     if not memories:
         return []
 
@@ -45,10 +52,15 @@ def hybrid_search(db, student_id: str, query: str, top_k: int = 5) -> list[UserM
     return [by_id[mid] for mid, _ in fused if mid in by_id]
 
 
-def search_for_api(student_id: str, query: str, top_k: int = 5) -> list[dict]:
-    """接口层直接可用的版本（自己开会话）。"""
+def search_for_api(student_id: str, query: str, top_k: int = 5,
+                   memory_type: str | None = None) -> list[dict]:
+    """接口层直接可用的版本（自己开会话）。
+
+    参数 memory_type：U22/L7——按记忆类型过滤检索结果（可空）。
+    """
     with SessionLocal() as db:
-        rows = hybrid_search(db, student_id, query, top_k)
+        rows = hybrid_search(db, student_id, query, top_k,
+                             memory_type=memory_type)
     return [{"memory_id": m.memory_id, "memory_type": m.memory_type,
              "memory_key": m.memory_key, "content": m.content,
              "confidence": m.confidence} for m in rows]

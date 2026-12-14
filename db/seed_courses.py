@@ -1,7 +1,67 @@
-"""写入教学用课程目录（EDU-FR-005/006/007 的数据基础）。"""
+"""写入教学用课程目录（EDU-FR-005/006/007 的数据基础）。
+
+R03：为每门课配置外部教程链接（resources JSON）。
+seed 逻辑幂等且有「回填」能力：
+  - 课程不存在 → 新建（含 resources）；
+  - 课程已存在 → 把 resources 更新为最新配置（老库回填；配置未变时
+    JSON 字符串相同，update 是 no-op，重复执行结果一致）。
+"""
 import json
 
 from db.orm import Course, SessionLocal, init_db
+
+# ---------------------------------------------------------------- 教程链接配置
+# 每课 2~3 个真实可访问链接；按课名主题就近映射（与 PLAN_体验优化三连.md 对齐）
+COURSE_RESOURCES = {
+    "c_py_01": [   # Python 编程入门
+        {"name": "菜鸟 Python3 教程",
+         "url": "https://www.runoob.com/python3/python3-tutorial.html"},
+        {"name": "菜鸟 Python3 实例",
+         "url": "https://www.runoob.com/python3/python3-examples.html"},
+    ],
+    "c_py_02": [   # Python 面向对象与进阶
+        {"name": "菜鸟 Python3 面向对象",
+         "url": "https://www.runoob.com/python3/python3-class.html"},
+        {"name": "菜鸟 Python3 模块",
+         "url": "https://www.runoob.com/python3/python3-module.html"},
+    ],
+    "c_sql_01": [  # SQL 与数据库基础
+        {"name": "菜鸟 SQL 教程",
+         "url": "https://www.runoob.com/sql/sql-tutorial.html"},
+        {"name": "菜鸟 MySQL 教程",
+         "url": "https://www.runoob.com/mysql/mysql-tutorial.html"},
+    ],
+    "c_llm_01": [  # LangChain 应用开发（菜鸟暂无合适的大模型专页，就近替代）
+        {"name": "LangChain 官方文档",
+         "url": "https://python.langchain.com/docs/introduction/"},
+        {"name": "菜鸟 Python3 教程（前置语法）",
+         "url": "https://www.runoob.com/python3/python3-tutorial.html"},
+    ],
+    "c_llm_02": [  # LLM 应用工程化实战（含 FastAPI 服务化章节）
+        {"name": "FastAPI 中文文档",
+         "url": "https://fastapi.tiangolo.com/zh/"},
+        {"name": "LangChain 官方文档",
+         "url": "https://python.langchain.com/docs/introduction/"},
+    ],
+    "c_eng_01": [  # 职场英语口语（清单内无英语教程，就近补充真实英语学习站）
+        {"name": "BBC Learning English",
+         "url": "https://www.bbc.co.uk/learningenglish"},
+        {"name": "VOA Learning English",
+         "url": "https://learningenglish.voanews.com"},
+    ],
+    "c_math_01": [  # 数据分析数学基础（NumPy 数值计算 + Matplotlib 可视化）
+        {"name": "菜鸟 NumPy 教程",
+         "url": "https://www.runoob.com/numpy/numpy-tutorial.html"},
+        {"name": "菜鸟 Matplotlib 教程",
+         "url": "https://www.runoob.com/matplotlib/matplotlib-tutorial.html"},
+    ],
+    "c_office_01": [  # Excel 数据处理（微软官方帮助 + SQL 做数据处理延伸）
+        {"name": "Microsoft Excel 帮助与学习",
+         "url": "https://support.microsoft.com/zh-cn/excel"},
+        {"name": "菜鸟 SQL 教程（数据处理延伸）",
+         "url": "https://www.runoob.com/sql/sql-tutorial.html"},
+    ],
+}
 
 COURSES = [
     {"course_id": "c_py_01", "name": "Python 编程入门", "category": "编程基础",
@@ -73,18 +133,32 @@ COURSES = [
 
 def main() -> None:
     init_db()
+    created = updated = 0
     with SessionLocal() as db:
         for c in COURSES:
-            if db.get(Course, c["course_id"]):
-                continue
-            db.add(Course(
-                course_id=c["course_id"], name=c["name"], category=c["category"],
-                chapters=json.dumps(c["chapters"], ensure_ascii=False),
-                prerequisites=json.dumps(c["prerequisites"], ensure_ascii=False),
-                total_minutes=c["total_minutes"],
-            ))
+            # resources 统一序列化为 JSON 字符串（ensure_ascii=False 保证中文可读）
+            res_json = json.dumps(COURSE_RESOURCES.get(c["course_id"], []),
+                                  ensure_ascii=False)
+            existing = db.get(Course, c["course_id"])
+            if existing is None:
+                # 新库：整门课新建（含教程链接）
+                db.add(Course(
+                    course_id=c["course_id"], name=c["name"],
+                    category=c["category"],
+                    chapters=json.dumps(c["chapters"], ensure_ascii=False),
+                    prerequisites=json.dumps(c["prerequisites"], ensure_ascii=False),
+                    total_minutes=c["total_minutes"],
+                    resources=res_json,
+                ))
+                created += 1
+            elif existing.resources != res_json:
+                # 老库回填（R03）：课程已存在但 resources 缺失/过期 → 更新为最新配置；
+                # 配置一致时跳过（幂等：重复执行不产生变更）
+                existing.resources = res_json
+                updated += 1
         db.commit()
-    print(f"已写入/确认 {len(COURSES)} 门课程")
+    print(f"已写入/确认 {len(COURSES)} 门课程"
+          f"（新建 {created}，回填/更新 resources {updated}）")
 
 
 if __name__ == "__main__":

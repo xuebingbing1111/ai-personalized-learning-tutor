@@ -18,6 +18,10 @@ langchain>=1.0
 langchain-core>=1.0
 langchain-openai>=1.0
 
+# ---------- 文档解析（PLAN_对话能力升级 A03：附件正文提取） ----------
+pypdf>=5.0          # pdf 逐页文本提取
+python-docx>=1.1    # docx 段落拼接（实测环境已装，此处补登记）
+
 # ---------- 科学计算（本地伪向量用；纯 Python 实现亦可运行） ----------
 numpy>=1.26
 

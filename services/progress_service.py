@@ -27,8 +27,20 @@ def compute_completion_rate(counts: dict[str, int]) -> dict:
     }
 
 
-def progress_of(db: Session, student_id: str, plan_id: str | None = None) -> dict:
-    """从数据库统计并计算（EDU-BR-004）。"""
+def progress_of(db: Session, student_id: str, plan_id: str | None = None,
+                scope: str = "all") -> dict:
+    """从数据库统计并计算（EDU-BR-004）。
+
+    U14/M5（用户拍板：统一为全部历史计划汇总）：
+    - scope="all"（默认）：统计该学生【全部历史计划】的任务，与 by_stage
+      同口径——旧实现只统计当前计划，两口径不一致是缺陷 M5；
+    - scope="current"：保留旧的"当前计划"口径（plan_id 指定则按该计划），
+      供需要单计划视图的调用方使用。
+    """
+    if scope == "all":
+        # 不传 plan_id 过滤 -> TaskRepo.counts 覆盖该学生的全部历史任务
+        return compute_completion_rate(TaskRepo.counts(db, student_id))
+    # scope == "current"
     pid = plan_id
     if pid is None:
         plan = PlanRepo.current(db, student_id)

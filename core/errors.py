@@ -16,10 +16,16 @@ class ErrorCode(IntEnum):
     NOT_FOUND = 2003
     # 3xxx 业务规则
     BUSINESS_RULE_VIOLATION = 3001
+    FILE_TYPE_NOT_SUPPORTED = 3002   # 附件类型不在白名单（PLAN_对话能力升级 A02）
+    FILE_PARSE_FAILED = 3003         # 文档解析失败（PLAN_对话能力升级 A03）
     # 4xxx 外部依赖
     TOOL_ERROR = 4001
     LLM_ERROR = 4002
     DB_ERROR = 4003
+    MODEL_CONFIG_INVALID = 4005   # 学生自配模型配置无效（PLAN_AI导师界面升级 M06）
+    WEB_SEARCH_NOT_SUPPORTED = 4006   # 当前模型不支持联网搜索（A06）
+    THINKING_NOT_SUPPORTED = 4007     # 当前模型不支持深度思考（A06）
+    VISION_NOT_SUPPORTED = 4008       # 当前模型不支持图片输入（A05）
     # 5xxx 未知
     INTERNAL_ERROR = 5000
 
@@ -69,3 +75,40 @@ class ModelOutputError(AppError):
 class LLMError(AppError):
     code = ErrorCode.LLM_ERROR
     http_status = 503
+
+
+class ModelConfigError(AppError):
+    """学生自配模型配置无效（构造 ChatOpenAI 失败时明确报错，绝不静默回退）。"""
+    code = ErrorCode.MODEL_CONFIG_INVALID
+    http_status = 400
+
+
+# ---------------------------------------------------- 附件与模型能力（PLAN_对话能力升级）
+class FileTypeUnsupportedError(AppError):
+    """上传文件类型不在白名单（3002，http 422）。"""
+    code = ErrorCode.FILE_TYPE_NOT_SUPPORTED
+    http_status = 422
+
+
+class DocumentParseError(AppError):
+    """文档解析失败（3003，http 422）——绝不静默返回空串。"""
+    code = ErrorCode.FILE_PARSE_FAILED
+    http_status = 422
+
+
+class WebSearchNotSupportedError(AppError):
+    """当前模型不支持联网搜索（4006，http 400，ModelConfigError 风格）。"""
+    code = ErrorCode.WEB_SEARCH_NOT_SUPPORTED
+    http_status = 400
+
+
+class ThinkingNotSupportedError(AppError):
+    """当前模型不支持深度思考（4007，http 400）。"""
+    code = ErrorCode.THINKING_NOT_SUPPORTED
+    http_status = 400
+
+
+class VisionNotSupportedError(AppError):
+    """当前模型不支持图片输入（4008，http 400）。"""
+    code = ErrorCode.VISION_NOT_SUPPORTED
+    http_status = 400

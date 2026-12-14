@@ -73,10 +73,14 @@ class LCEmbedder(BaseEmbedder):
     def __init__(self):
         from langchain_openai import OpenAIEmbeddings
         conf = settings.provider_conf()
+        # U20/L3：必须显式传 base_url——否则任何 OpenAI 兼容厂家（阿里/火山等）
+        # 都会被打到 OpenAI 官方域名导致 401/404。优先级：显式配置
+        # EMBEDDING_BASE_URL > 当前 LLM 厂家的 base_url
+        base_url = getattr(settings, "embedding_base_url", None) or conf["base_url"]
         self._inner = OpenAIEmbeddings(
             model=settings.embedding_model,
             api_key=conf["api_key"],
-            # 若厂家不同可按需扩展 base_url
+            base_url=base_url,
         )
 
     def embed(self, texts: list[str]) -> list[list[float]]:

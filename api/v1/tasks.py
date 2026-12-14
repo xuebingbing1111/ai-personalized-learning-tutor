@@ -30,6 +30,8 @@ def list_tasks(day: str | None = Query(default=None, description="YYYY-MM-DD"),
         "task_id": t.task_id, "title": t.title, "due_date": t.due_date,
         "stage": t.stage, "status": t.status,
         "planned_minutes": t.planned_minutes,
+        # U15/M6：任务关联课程 ID（旧数据为 NULL，前端按需展示）
+        "course_id": t.course_id,
         "completed_at": t.completed_at,
     } for t in tasks])
 
@@ -64,7 +66,8 @@ def update_status(task_id: str, body: UpdateTaskStatusIn,
         except Exception:                 # noqa: BLE001
             memory_updates = []
     return ok({"task_id": t.task_id, "title": t.title, "status": t.status,
-               "progress": progress_of(db, student.student_id, t.plan_id),
+               # U14/M5：progress 统一用全部历史口径（scope="all" 默认值）
+               "progress": progress_of(db, student.student_id),
                "memory_updates": memory_updates},
               message=f"任务已更新为 {body.status.value}")
 
