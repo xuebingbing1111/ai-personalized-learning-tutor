@@ -9,9 +9,11 @@
 - **自然语言需求解析**：一句话描述「我想三个月内学会 Python 数据分析，每天 1 小时」，LLM 自动抽取目标、水平、周期、每日时长、薄弱点等结构化字段；缺字段会主动追问，解析失败自动降级而不是崩掉
 - **两阶段学习计划**：生成的是**草稿**，学生确认后才落库成正式计划（防止 AI 直接改动学习节奏），支持确认时微调、后期调整截止日期并留痕
 - **任务与进度管理**：计划自动拆解为按日任务，支持开始 / 完成 / 延期 / 恢复；完成率由 **SQL 实时统计**，绝不让模型"估算"
-- **AI 导师对话**：支持多轮会话与历史记忆，模型可自主调用 5 个工具（查课程目录 / 查学生画像 / 查真实进度 / 生成计划草稿 / 更新任务状态）后再回答
+- **AI 导师对话**：支持多轮会话、会话重命名与历史记忆，模型可自主调用 5 个工具（查课程目录 / 查学生画像 / 查真实进度 / 生成计划草稿 / 更新任务状态）后再回答
+- **多模态与增强问答**：对话可附带图片（png/jpg/jpeg/webp/gif/bmp，单张 ≤10MB）与文档（pdf/docx/txt/md/csv/json，单份 ≤20MB）；可开启**深度思考**（off/low/high/max 推理预算）与**联网搜索**，通过模型兼容的扩展参数注入，模型不支持时给出明确提示而非直接报错
+- **学生自配模型**：每人最多保存 10 套模型配置（名称 / 模型名 / Base URL / API Key），可一键切换当前对话模型；密钥全程脱敏回显，删除激活配置后自动回退系统默认模型
 - **向量化长期记忆**：自动沉淀「学习目标 / 薄弱点 / 偏好」三类记忆，采用**关键词 + 语义向量双路召回（RRF 融合）**检索；新信息与旧记忆冲突时自动协调（更新 / 保留 / 忽略）并全程留痕
-- **数据隔离与安全**：所有查询强制按 `student_id` 过滤，工具层会**覆盖**模型传入的任何身份参数，模型无法越权访问他人数据
+- **数据隔离与安全**：所有查询强制按 `student_id` 过滤，工具层会**覆盖**模型传入的任何身份参数；JWT 密钥启动强制校验、CORS 白名单、OpenAPI 文档默认关闭
 - **先修关系校验**：8 门种子课程带先修链，选课与计划生成时自动检查依赖（BR-003）
 - **开箱即用的 Web 界面**：原生 HTML/CSS/JS 单页应用，无构建步骤，登录后在同一个端口即可使用全部功能
 
@@ -23,7 +25,8 @@
 |---|---|
 | 登录 / 注册 | 支持学生（student）与教师（teacher）两种角色 |
 | 概览 | 当前需求、计划进度条、今日任务、快捷入口 |
-| AI 导师 | 多会话聊天，展示命中的记忆、调用的工具与响应耗时 |
+| AI 导师 | 多会话聊天（支持重命名），上传图片/文档提问，可切换深度思考与联网搜索；展示命中的记忆、调用的工具与响应耗时 |
+| 模型管理 | 增删改自己的模型配置，一键切换当前对话模型，密钥脱敏显示 |
 | 学习计划 | 三步向导：描述需求 → 确认解析结果 → 预览并确认计划草稿 |
 | 任务 | 按日期 / 阶段 / 状态过滤，一键开始、完成、延期 |
 | 进度 | 总体完成率 + 分阶段统计（数据来自数据库统计） |
@@ -49,9 +52,10 @@ AI个性化学习规划与辅导系统/
 │   └── timing.py               # 计时上下文管理器
 │
 ├── db/                          # 数据层
-│   ├── orm.py                  # 11 张表的 SQLAlchemy ORM 模型 + 引擎/会话
+│   ├── orm.py                  # 13 张表的 SQLAlchemy ORM 模型 + 引擎/会话
 │   ├── repositories.py         # 仓储层：所有私有数据查询强制 student_id 过滤
-│   └── seed_courses.py         # 8 门种子课程与章节数据（幂等播种）
+│   ├── seed_courses.py         # 8 门种子课程与章节数据（幂等播种）
+│   └── seed_teacher.py         # 离线创建教师账号（注册接口只允许学生）
 │
 ├── models/                      # Pydantic 模型（DTO）
 │   ├── api.py                  # 各接口的请求/响应模型
@@ -65,7 +69,7 @@ AI个性化学习规划与辅导系统/
 │   ├── plan_rules.py           # 每日时长上限（BR-002）、先修校验（BR-003）
 │   ├── course_service.py       # 先修依赖链构建与环检测
 │   ├── permission.py           # 本人/教师权限判断
-│   └── conversation_service.py # 会话创建、列表、消息读取、归档
+│   └── file_parse.py           # 附件文本解析（对话中的文档附件转文本）
 │
 ├── llm/
 │   └── factory.py              # 模型工厂：按用途取温度/超时、实例缓存、三厂家切换
@@ -103,35 +107,41 @@ AI个性化学习规划与辅导系统/
 ├── api/                         # HTTP 接口层
 │   ├── envelope.py             # 统一响应信封 {code, message, data}
 │   ├── router.py               # 路由聚合
-│   └── v1/                     # 8 个业务路由模块（共 31 个端点）
+│   └── v1/                     # 10 个业务路由模块（共 39 个端点）
 │       ├── auth.py             # 注册 / 登录 / 当前用户
 │       ├── requirements.py     # 需求解析 / 保存 / 查询 / 修改
 │       ├── plans.py            # 生成草稿 / 查看 / 确认 / 当前计划 / 调整
 │       ├── tasks.py            # 任务列表 / 进度 / 状态更新 / 延期
-│       ├── conversations.py    # 会话管理 / 对话
+│       ├── conversations.py    # 会话管理 / 重命名 / 对话
 │       ├── memory.py           # 记忆增删查 / 混合检索 / 变更事件
 │       ├── courses.py          # 课程目录 / 先修链 / 先修检查
-│       └── students.py         # 学生概览
+│       ├── students.py         # 学生概览
+│       ├── models.py           # ★ 学生自配模型（增删改查 / 切换激活，密钥脱敏）
+│       └── uploads.py          # ★ 附件上传与元数据（白名单 + 配额）
 │
 ├── static/                      # 前端单页应用（原生实现，无构建）
 │   ├── index.html
 │   ├── styles.css
 │   └── app.js
 │
-├── tests/                       # pytest 测试套件（55 个用例，全部离线）
+├── tests/                       # pytest 测试套件（26 个文件 / 150 个用例，全部离线）
 │   ├── conftest.py             # 测试夹具：临时数据库 + FakeModel 打桩
-│   ├── test_auth.py            # 认证与鉴权
+│   ├── test_auth*.py           # 认证、越权与安全启动校验
 │   ├── test_requirements.py    # 需求解析与保存
 │   ├── test_plans.py           # 计划生成与两阶段确认
 │   ├── test_tasks.py           # 任务状态与完成率
-│   ├── test_memory.py          # 记忆写入与混合检索
-│   ├── test_chat.py            # 对话与工具调用
+│   ├── test_memory*.py         # 记忆写入、混合检索与去重
+│   ├── test_chat*.py           # 对话、工具调用、多模态、自配模型与回滚
+│   ├── test_model_config.py / test_uploads.py  # 自配模型与附件上传
+│   ├── test_app_hardening.py   # Web 加固（CORS / Docs 开关 / 健康检查）
 │   └── test_acceptance.py      # ★ SRS 13 条验收标准 AT-001 ~ AT-013
 │
 ├── scripts/                     # 便捷脚本
 │   ├── run.ps1                 # Windows 启动脚本
 │   ├── run.sh                  # macOS / Linux 启动脚本
-│   └── test.ps1                # Windows 测试脚本
+│   ├── test.ps1                # Windows 测试脚本
+│   ├── migrate_001~005_*.py    # 数据库增量迁移（记忆去重 / 计划列 / 模型配置 / 课程资源 / 附件）
+│   └── gen_copyright_*.py / take_screenshots.py / verify_copyright_materials.py  # 材料生成与校验工具
 │
 ├── docs/                        # 项目文档
 │   ├── AI个性化学习规划与辅导系统-开发清单与实战教程.md
@@ -182,7 +192,14 @@ Copy-Item .env.example .env
 cp .env.example .env
 ```
 
-编辑 `.env`，至少填写你所用厂家的 Key：
+编辑 `.env`，有两项**必填**（缺任一都会拒绝启动）：
+
+1. 你所用厂家的 Key；
+2. `JWT_SECRET` —— 登录令牌签名密钥，空值或默认占位值会触发 fail-fast 直接拒启。先生成再填入：
+
+```bash
+python -c "import secrets;print(secrets.token_urlsafe(32))"
+```
 
 ```env
 # 选择生效的厂家：deepseek / ark / aliyun
@@ -192,6 +209,15 @@ LLM_PROVIDER=deepseek
 DEEPSEEK_API_KEY=sk-your-real-key-here
 DEEPSEEK_BASE_URL=https://api.deepseek.com
 DEEPSEEK_MODEL=deepseek-chat
+
+# ---------- 必填：粘贴上面命令生成的随机串 ----------
+JWT_SECRET=粘贴生成的随机字符串
+
+# ---------- 可选（默认值见 .env.example） ----------
+DOCS_ENABLED=false                 # true 才开放 /docs 接口文档，生产保持 false
+CORS_ORIGINS=["http://127.0.0.1:8000","http://localhost:8000"]
+DEFAULT_DAILY_MINUTES=60           # 需求未采集每日时长时的默认值
+EMBEDDING_BASE_URL=                # 留空则复用当前 LLM 厂家的 Base_URL
 ```
 
 **三家厂商的配置要点**：
@@ -235,7 +261,7 @@ python -m uvicorn app:app --reload --port 8000
 > # 3) 或干脆不用脚本，直接执行上面的 python -m uvicorn 命令
 > ```
 
-首次启动会自动完成：创建 SQLite 数据库（`data/ai_tutor.db`，11 张表）→ 播种 8 门课程 → 挂载前端页面。
+首次启动会自动完成：校验安全配置（JWT_SECRET）→ 创建 SQLite 数据库（`data/ai_tutor.db`，13 张表）→ 播种 8 门课程 → 挂载前端页面。若 `.env` 未填 JWT_SECRET，会在这一步拒绝启动并给出生成指引。
 
 ### 5. 访问应用
 
@@ -244,8 +270,8 @@ python -m uvicorn app:app --reload --port 8000
 | 地址 | 说明 |
 |---|---|
 | `http://127.0.0.1:8000/` | Web 应用界面 |
-| `http://127.0.0.1:8000/docs` | Swagger 交互式 API 文档 |
-| `http://127.0.0.1:8000/healthz` | 健康检查（返回当前厂家与数据库路径） |
+| `http://127.0.0.1:8000/docs` | Swagger 交互式 API 文档（**默认关闭**，需在 `.env` 设 `DOCS_ENABLED=true` 后重启） |
+| `http://127.0.0.1:8000/healthz` | 健康检查（仅返回 `{"status":"ok"}`，不回显内部配置） |
 
 ### 6. 运行测试
 
@@ -257,11 +283,7 @@ python -m uvicorn app:app --reload --port 8000
 python -m pytest
 ```
 
-测试 **全部离线运行**：用假模型（FakeModel）替换真实 LLM 调用，不消耗 token、不需要网络、不需要 API Key，秒级完成。
-
-```text
-55 passed in 3.57s
-```
+测试 **全部离线运行**：用假模型（FakeModel）替换真实 LLM 调用，不消耗 token、不需要网络、不需要 API Key。共 26 个测试文件 / 150 个用例，覆盖安全加固、多模态对话、自配模型、附件上传等全部升级功能。测试采用 FakeModel 打桩，不依赖真实 Key 即可执行。
 
 ## 📖 使用指南
 
@@ -292,6 +314,9 @@ python -m pytest
 - **调整计划**：在「学习计划」页的当前计划卡片中展开「调整计划」，填写调整原因与新的截止日期（原因会写入审计留痕）
 - **手动添加记忆**：在「记忆」页添加自定义的目标 / 薄弱点 / 偏好，帮助 AI 更了解你
 - **先修检查**：「课程」页可查看任一课程的完整先修依赖链，学生账号还可做先修检查
+- **切换模型**：在「模型管理」页添加自己的模型（OpenAI 兼容接口），点击「设为当前」后对话即改用该模型；取消激活可随时回退系统默认
+- **附带附件提问**：在「AI 导师」对话中上传图片或文档再发送，可开启「深度思考」「联网搜索」（需模型本身支持，如 qwen3 系列）
+- **重命名会话**：在会话列表中对历史会话改名，便于按主题归档
 
 ## 🔌 API 接口
 
@@ -346,7 +371,8 @@ python -m pytest
 | POST | `` | 新建会话 |
 | GET | `` | 会话列表 |
 | GET | `/{session_id}/messages` | 历史消息 |
-| POST | `/{session_id}/chat` | 发送消息并获取导师回复 |
+| POST | `/{session_id}/chat` | 发送消息并获取导师回复（支持附件、深度思考、联网搜索） |
+| PUT | `/{session_id}/title` | 重命名会话标题 |
 | DELETE | `/{session_id}` | 归档会话 |
 
 ### 记忆 `/api/v1/memory`
@@ -358,6 +384,24 @@ python -m pytest
 | POST | `/search` | 混合检索（关键词 + 语义，RRF 融合） |
 | DELETE | `/{memory_id}` | 软删除记忆 |
 | GET | `/{memory_id}/events` | 查看该记忆的变更留痕 |
+
+### 模型配置 `/api/v1/models`（学生自配模型）
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| GET | `/configs` | 本人配置列表（api_key 脱敏回显） |
+| POST | `/configs` | 新增配置（每人上限 10 条） |
+| PUT | `/configs/{config_id}` | 更新配置（传脱敏值或空 key 表示保留原 key） |
+| PUT | `/configs/{config_id}/active` | 切换为当前对话模型 |
+| DELETE | `/configs/active` | 取消激活，回退系统默认模型 |
+| DELETE | `/configs/{config_id}` | 删除配置 |
+
+### 附件上传 `/api/v1/uploads`
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| POST | `` | 上传附件（multipart/file，返回 `attachment_id` 供 chat 绑定） |
+| GET | `/{attachment_id}` | 查询附件元数据（按本人过滤，不返回磁盘路径） |
 
 ### 课程与其他
 
@@ -379,10 +423,12 @@ python -m pytest
 | 大模型 | **LangChain + langchain-openai** | 统一 OpenAI 兼容协议，支持三家厂商切换 |
 | 数据校验 | **Pydantic v2** | 请求/响应/工具参数/模型输出的结构化校验 |
 | 配置 | **pydantic-settings** | 环境变量 + `.env` 类型校验 |
-| 数据库 | **SQLAlchemy 2.x + SQLite** | ORM 与事务，11 张表，外键约束开启 |
+| 数据库 | **SQLAlchemy 2.x + SQLite** | ORM 与事务，13 张表，外键约束开启 |
 | 向量检索 | **自实现（哈希向量 + RRF）** | 零依赖、可离线、可切换真实 Embedding |
-| 鉴权 | **标准库 hmac/sha256** | PBKDF2 密码哈希 + HS256 JWT，无额外依赖 |
-| 测试 | **pytest + httpx** | 55 个用例，含全部 13 条验收标准 |
+| 鉴权 | **标准库 hmac/sha256** | PBKDF2 密码哈希 + HS256 JWT，启动强校验密钥 |
+| 多模态 | **LangChain image_url + 文档转文本** | 图片走 base64 data URL，文档抽取文本并入上下文 |
+| 附件存储 | **本地文件系统 + UUID 命名** | 白名单/大小/配额三重校验，路径穿越防护 |
+| 测试 | **pytest + httpx** | 150 个用例，含全部 13 条验收标准 |
 | 前端 | **原生 HTML/CSS/JS** | 无构建步骤，随服务一起分发 |
 
 ### 分层设计
@@ -448,11 +494,27 @@ dispatch 执行工具（强制注入当前 student_id）→ 结果回喂模型
 | 检索 | 关键词命中排名 + 向量余弦排名，用 **RRF（k=60）** 融合，避免单一策略失真 |
 | 向量 | 默认本地哈希伪向量（中文 2-gram + 英文词哈希到 512 维，L2 归一化）；设 `EMBEDDING_PROVIDER=openai` 可切换真实接口 |
 
-### 5. 防越权的三道闸
+### 5. 多模态对话与能力扩展
+
+```
+用户消息 + 附件
+   ↓
+图片附件 → base64 data URL（image_url part）；文档附件 → 抽取文本并入 text part
+   ↓
+thinking_level / web_search → extra_body 扩展参数（enable_thinking / thinking_budget / enable_search）
+   ↓
+模型不支持时按错误类型给出可读提示（联网搜索 4006 / 深度思考 4007 / 视觉 4008）
+```
+
+`thinking_level` 为 `off/low/high/max`，非 `off` 时同时追加一句软约束提示并注入推理预算；学生可在「模型管理」切换自己的模型，删除激活配置后自动回退系统默认模型。
+
+### 6. 防越权的三道闸
 
 1. 接口层：`get_current_student` 从 Token 解出身份，不信任请求体里的任何 id
 2. 工具层：`dispatch()` **覆盖**模型传入的 `student_id`，模型无论怎么填都会被改回本人
 3. 数据层：仓储层所有私有数据查询带 `student_id` 条件，越权统一返回 404
+
+模型配置与附件的 Key/文件同样按学生隔离：Key 回显一律脱敏（仅保留末 4 位），越权返回 404 且不泄露资源是否存在。
 
 ## ⚠️ 注意事项
 
@@ -484,10 +546,13 @@ dispatch 执行工具（强制注入当前 student_id）→ 结果回喂模型
 
 | 现象 | 原因与解决 |
 |---|---|
+| 启动报 `JWT_SECRET 未配置 / 仍是默认值` | 按提示运行 `python -c "import secrets;print(secrets.token_urlsafe(32))"` 生成随机串填入 `.env` 后重启 |
 | 启动报 `厂家 xxx 的 API Key 未配置` | `.env` 未填写或 `LLM_PROVIDER` 与所填 Key 不匹配 |
 | 生成计划超时 / 失败 | 模型过慢或输出不合规；换用更强的模型，或重试一次 |
 | 返回 401 | Token 过期或未带 `Authorization` 头，重新登录 |
 | 返回 403「该功能仅学生账号可用」 | 当前登录的是教师账号 |
+| 上传附件报「不支持的文件类型 / 超过大小限制 / 配额已用尽」 | 检查后缀是否在白名单、单文件是否超限（图片 10MB / 文档 20MB）、每人上限 100MB 与 50 个 |
+| 开启深度思考 / 联网搜索后报 4006 / 4007 | 当前模型不支持该能力，换用支持推理/搜索的模型（如 qwen3 系列），或关闭对应开关 |
 | 对话回答里没有真实进度 | 模型未调用工具；可直接问「我的学习进度是多少」，提示词已强制要求查库 |
 | `python` 命令不可用（Windows） | 使用虚拟环境中的解释器，或先执行 `activate` |
 
@@ -495,7 +560,7 @@ dispatch 执行工具（强制注入当前 student_id）→ 结果回喂模型
 
 ```bash
 curl http://127.0.0.1:8000/healthz
-# {"status":"ok","provider":"deepseek","db":"data/ai_tutor.db"}
+# {"status":"ok"}
 ```
 
 ## 📚 配套文档
@@ -517,7 +582,11 @@ curl http://127.0.0.1:8000/healthz
 - [x] 记忆冲突协调与变更留痕
 - [x] 课程先修链校验
 - [x] Web 界面（8 个视图）
-- [x] 55 个测试（含 13 条 SRS 验收标准）
+- [x] 安全加固（JWT 强校验 / CORS 白名单 / 文档默认关闭）
+- [x] 多模态对话（图片、文档附件）与深度思考 / 联网搜索
+- [x] 学生自配模型与会话重命名、消息条数限制
+- [x] 附件上传（白名单 / 大小 / 配额三重校验）
+- [x] 150 个测试（含 13 条 SRS 验收标准）
 - [ ] 真实 Embedding 服务接入与向量库（如 Chroma / pgvector）
 - [ ] 流式输出（SSE / WebSocket）提升对话体验
 - [ ] 教师端学情分析看板
