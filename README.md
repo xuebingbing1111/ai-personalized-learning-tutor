@@ -19,7 +19,45 @@
 
 ## 🎬 项目演示
 
-启动后浏览器打开 `http://127.0.0.1:8000` 即可看到完整界面：
+启动后浏览器打开 `http://127.0.0.1:8000` 即可看到完整界面。以下截图来自本地实际运行（测试账号数据，无真实个人信息）：
+
+### 入门：登录与概览
+
+| 登录页 | 注册页 |
+|:---:|:---:|
+| <img src="docs/screenshots/01-login.png" alt="登录页" width="420"> | <img src="docs/screenshots/02-register.png" alt="注册页" width="420"> |
+
+| 概览：需求 / 进度 / 今日任务 / 快捷入口 |
+|:---:|
+| <img src="docs/screenshots/03-dashboard.png" alt="概览页" width="680"> |
+
+### 核心：AI 导师对话
+
+| AI 导师主界面 | 模型管理（自配模型） |
+|:---:|:---:|
+| <img src="docs/screenshots/04-ai-tutor.png" alt="AI 导师主界面" width="420"> | <img src="docs/screenshots/05-model-management.png" alt="模型管理" width="420"> |
+
+| 多轮对话（记忆 + 工具调用） | 工具行与附件上传 |
+|:---:|:---:|
+| <img src="docs/screenshots/06-chat.png" alt="多轮对话" width="420"> | <img src="docs/screenshots/07-attachments.png" alt="工具行与附件" width="420"> |
+
+### 学习闭环：计划 → 任务 → 进度
+
+| 学习计划（三步向导） | 我的任务 |
+|:---:|:---:|
+| <img src="docs/screenshots/08-learning-plan.png" alt="学习计划" width="420"> | <img src="docs/screenshots/09-tasks.png" alt="我的任务" width="420"> |
+
+| 学习进度（SQL 实时统计） |
+|:---:|
+| <img src="docs/screenshots/10-progress.png" alt="学习进度" width="680"> |
+
+### 数据与知识：记忆与课程
+
+| 长期记忆（混合检索 + 变更留痕） | 课程库（先修链） |
+|:---:|:---:|
+| <img src="docs/screenshots/11-memory.png" alt="长期记忆" width="420"> | <img src="docs/screenshots/12-courses.png" alt="课程库" width="420"> |
+
+### 页面功能速查
 
 | 页面 | 说明 |
 |---|---|
@@ -145,6 +183,7 @@ AI个性化学习规划与辅导系统/
 │
 ├── docs/                        # 项目文档
 │   ├── AI个性化学习规划与辅导系统-开发清单与实战教程.md
+│   ├── screenshots/             # 12 张运行截图（供 README 与演示引用）
 │   └── srs/
 │       └── SRS-AI-EDU-001-V1.0.pdf   # 需求规格说明书原件
 │
@@ -569,6 +608,7 @@ curl http://127.0.0.1:8000/healthz
 |---|---|
 | [开发清单与实战教程](docs/AI个性化学习规划与辅导系统-开发清单与实战教程.md) | 从 SRS 拆解到代码落地的完整教程（14 个部分），适合新手按顺序学习 |
 | [软件需求规格说明书](docs/srs/SRS-AI-EDU-001-V1.0.pdf) | 原始 SRS 文档 |
+| [界面截图目录](docs/screenshots/) | 12 张运行截图（登录 / 概览 / AI 导师 / 模型管理 / 计划 / 任务 / 进度 / 记忆 / 课程），供文档与演示引用 |
 
 **建议学习路径**：SRS 需求拆解 → 环境准备与首次模型调用 → 数据库与模型层 → 服务与业务规则 → 工具层 → 记忆子系统 → 三条链 → 接口层 → 前端 → 验收测试。
 
